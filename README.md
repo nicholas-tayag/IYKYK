@@ -28,7 +28,22 @@ Select `IYKYK questionnaire` after its first run.
 
 ## Add it to another repository
 
-Create `.github/workflows/iykyk.yml`:
+From that repository, run the zero-dependency setup package:
+
+```bash
+npx iykyk-action
+```
+
+The command creates `.github/workflows/iykyk.yml`. Commit that file and IYKYK starts running
+automatically on every new or updated pull request. There is no recurring local command and no
+application server to deploy. Reinstalling is safe, and an existing customized workflow is never
+overwritten.
+
+You can also keep the installer as a dev dependency with `npm install --save-dev iykyk-action`.
+It auto-configures the workflow when npm lifecycle scripts are enabled; newer npm security settings
+may require one explicit `npx iykyk-action` after installation.
+
+If the project does not use npm, create `.github/workflows/iykyk.yml` manually:
 
 ```yaml
 name: IYKYK Questionnaire
