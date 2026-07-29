@@ -47,10 +47,21 @@ export function parseModelJson(text) {
   return value;
 }
 
-export function validateQuestionnaire(value) {
+export function validateQuestionCount(value) {
+  const count = Number(value);
+  if (!Number.isInteger(count) || count < 2 || count > 4) {
+    throw new Error('question-count must be an integer from 2 to 4');
+  }
+  return count;
+}
+
+export function validateQuestionnaire(value, expectedCount) {
   const questions = Array.isArray(value.questions) ? value.questions.filter((x) => typeof x === 'string' && x.trim()).slice(0, 4) : [];
   const rubric = Array.isArray(value.rubric) ? value.rubric.filter((x) => typeof x === 'string' && x.trim()).slice(0, 4) : [];
   if (questions.length < 2 || questions.length !== rubric.length) throw new Error('model must return 2-4 questions with matching rubric entries');
+  if (expectedCount !== undefined && questions.length !== expectedCount) {
+    throw new Error(`model must return exactly ${expectedCount} questions`);
+  }
   return { questions, rubric };
 }
 

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import {
   CHECK_NAME, QUESTION_MARKER, boundedDiff, decodeState, parseModelJson, renderQuestionnaire,
-  renderResult, stateId, validateGrade, validateQuestionnaire,
+  renderResult, stateId, validateGrade, validateQuestionCount, validateQuestionnaire,
 } from './core.mjs';
 
 const githubToken = required('IYKYK_GITHUB_TOKEN');
@@ -9,6 +9,7 @@ const eventPath = required('GITHUB_EVENT_PATH');
 const repository = required('GITHUB_REPOSITORY');
 const model = process.env.IYKYK_MODEL || 'openai/gpt-4.1-mini';
 const minimumAnswerLength = Number(process.env.IYKYK_MINIMUM_ANSWER_LENGTH || 80);
+const questionCount = validateQuestionCount(process.env.IYKYK_QUESTION_COUNT || 3);
 const [owner, repo] = repository.split('/');
 const event = JSON.parse(await readFile(eventPath, 'utf8'));
 
@@ -106,10 +107,10 @@ async function onPullRequest(pr) {
     'application/vnd.github.v3.diff',
   ));
   const raw = await infer(
-    'You create a concise pull-request comprehension questionnaire. Return JSON only: {"questions":[2-4 questions],"rubric":[matching private grading criteria]}. Ask about mechanisms, tradeoffs, and failure modes. Do not ask for a diff summary.',
+    `You create a concise pull-request comprehension questionnaire. Return JSON only with exactly ${questionCount} questions: {"questions":[questions],"rubric":[matching private grading criteria]}. Ask about mechanisms, tradeoffs, and failure modes. Do not ask for a diff summary.`,
     `Repository: ${repository}\nPR #${pr.number}: ${pr.title}\n\nDIFF:\n${diff}`,
   );
-  const questionnaire = validateQuestionnaire(parseModelJson(raw));
+  const questionnaire = validateQuestionnaire(parseModelJson(raw), questionCount);
   const state = { version: 1, id: stateId(repository, pr.number, pr.head.sha), prNumber: pr.number, headSha: pr.head.sha, ...questionnaire };
   await upsertQuestionComment(pr.number, renderQuestionnaire(state));
   await upsertCheck(pr.head.sha, 'action_required', 'Explanation required', 'Reply to the IYKYK questionnaire before this PR is reviewed or merged.');

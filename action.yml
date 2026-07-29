@@ -15,6 +15,10 @@ inputs:
     description: Minimum explanation length before grading.
     required: false
     default: "80"
+  question-count:
+    description: Number of comprehension questions to ask (2-4).
+    required: false
+    default: "3"
 runs:
   using: composite
   steps:
@@ -24,4 +28,5 @@ runs:
         IYKYK_GITHUB_TOKEN: ${{ inputs.github-token }}
         IYKYK_MODEL: ${{ inputs.model }}
         IYKYK_MINIMUM_ANSWER_LENGTH: ${{ inputs.minimum-answer-length }}
+        IYKYK_QUESTION_COUNT: ${{ inputs.question-count }}
       run: node "$GITHUB_ACTION_PATH/src/action/runner.mjs"
