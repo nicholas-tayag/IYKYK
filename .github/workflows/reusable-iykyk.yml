@@ -30,10 +30,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Check out trusted IYKYK action
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: nicholas-tayag/IYKYK
-          ref: main
+          ref: v1
           path: .iykyk-action
       - name: Run questionnaire
         uses: ./.iykyk-action
