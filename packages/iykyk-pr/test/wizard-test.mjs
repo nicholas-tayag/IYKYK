@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { installLocally, parseArgs } from "../src/wizard.mjs";
+
+const packageRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const tempRoot = await mkdtemp(path.join(os.tmpdir(), "iykyk-wizard-"));
+const localRepo = path.join(tempRoot, "local");
+await mkdir(localRepo);
+
+assert.deepEqual(parseArgs(["setup-wizard", "--yes"]), { help: false, local: false, yes: true });
+assert.deepEqual(parseArgs(["--local"]), { help: false, local: true, yes: false });
+
+const localResult = await installLocally(localRepo);
+assert.equal(localResult.status, "created");
+assert.match(await readFile(localResult.workflowPath, "utf8"), /reusable-iykyk\.yml@v1/);
+assert.equal((await installLocally(localRepo)).status, "current");
+await writeFile(localResult.workflowPath, "# custom\n");
+assert.equal((await installLocally(localRepo)).status, "custom");
+
+const fakeBin = path.join(tempRoot, "bin");
+const fakeRepo = path.join(tempRoot, "remote");
+const logPath = path.join(tempRoot, "gh.log");
+await mkdir(fakeBin);
+await mkdir(fakeRepo);
+const fakeGh = `#!/bin/sh\nprintf '%s\\n' "$*" >> "$IYKYK_TEST_GH_LOG"\ncase "$*" in\n  "auth status") exit 0 ;;\n  "repo view --json nameWithOwner,defaultBranchRef") printf '%s' '{"nameWithOwner":"owner/demo","defaultBranchRef":{"name":"main"}}' ;;\n  "api repos/owner/demo/contents/.github/workflows/iykyk.yml?ref=main") exit 1 ;;\n  "api repos/owner/demo/git/ref/heads/main") printf '%s' '{"object":{"sha":"abc123"}}' ;;\n  "api repos/owner/demo/git/ref/heads/iykyk/setup") exit 1 ;;\n  "pr create"*) printf '%s\\n' 'https://github.com/owner/demo/pull/7' ;;\n  *) printf '%s' '{}' ;;\nesac\n`;
+const fakeGhPath = path.join(fakeBin, "gh");
+await writeFile(fakeGhPath, fakeGh);
+await chmod(fakeGhPath, 0o755);
+
+const result = spawnSync("node", [path.join(packageRoot, "bin", "iykyk.mjs"), "--yes"], {
+  cwd: fakeRepo,
+  encoding: "utf8",
+  env: { ...process.env, PATH: `${fakeBin}:${process.env.PATH}`, IYKYK_TEST_GH_LOG: logPath },
+});
+assert.equal(result.status, 0, result.stderr);
+assert.match(result.stdout, /Opened setup PR: https:\/\/github\.com\/owner\/demo\/pull\/7/);
+const calls = await readFile(logPath, "utf8");
+assert.match(calls, /git\/refs -f ref=refs\/heads\/iykyk\/setup -f sha=abc123/);
+assert.match(calls, /contents\/.github\/workflows\/iykyk.yml/);
+assert.match(calls, /pr create --repo owner\/demo --base main --head iykyk\/setup/);
+
+console.log("IYKYK setup wizard passed local safety and GitHub PR automation tests.");
