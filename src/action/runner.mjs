@@ -34,6 +34,18 @@ async function github(path, options = {}) {
   return response.json();
 }
 
+async function githubText(path, accept) {
+  const response = await fetch(`https://api.github.com${path}`, {
+    headers: {
+      Accept: accept,
+      Authorization: `Bearer ${githubToken}`,
+      'X-GitHub-Api-Version': '2022-11-28',
+    },
+  });
+  if (!response.ok) throw new Error(`GitHub GET ${path} failed (${response.status}): ${await response.text()}`);
+  return response.text();
+}
+
 async function openai(system, user) {
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
@@ -83,9 +95,12 @@ async function onPullRequest(pr) {
     console.log('IYKYK waits until the draft is marked ready for review.');
     return;
   }
-  const diffResponse = await fetch(pr.diff_url, { headers: { Authorization: `Bearer ${githubToken}`, Accept: 'application/vnd.github.v3.diff' } });
-  if (!diffResponse.ok) throw new Error(`failed to fetch PR diff (${diffResponse.status})`);
-  const diff = boundedDiff(await diffResponse.text());
+  // Browser-facing `pr.diff_url` returns 404 for private repositories with a bearer token.
+  // The Pull Requests API supports authenticated diff media and works for public and private repos.
+  const diff = boundedDiff(await githubText(
+    `/repos/${owner}/${repo}/pulls/${pr.number}`,
+    'application/vnd.github.v3.diff',
+  ));
   const raw = await openai(
     'You create a concise pull-request comprehension questionnaire. Return JSON only: {"questions":[2-4 questions],"rubric":[matching private grading criteria]}. Ask about mechanisms, tradeoffs, and failure modes. Do not ask for a diff summary.',
     `Repository: ${repository}\nPR #${pr.number}: ${pr.title}\n\nDIFF:\n${diff}`,
