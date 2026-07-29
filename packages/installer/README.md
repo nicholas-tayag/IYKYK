@@ -6,6 +6,12 @@ Install IYKYK's automatic pull-request comprehension questionnaire:
 npx iykyk-action
 ```
 
+The equivalent npm initializer is:
+
+```bash
+npm create iykyk
+```
+
 That command creates `.github/workflows/iykyk.yml`. Commit the generated file and IYKYK will run
 on every new or updated pull request. It uses GitHub Actions and the included GitHub Models
 allowance, so there is no service to deploy and no API key to add.
