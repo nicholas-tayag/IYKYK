@@ -6,8 +6,9 @@
   "description": "IYKYK: a human comprehension gate for GitHub pull requests.",
   "scripts": {
     "build": "tsc",
-    "test": "npm run test:action && npm run self-test && npm run test:graph",
+    "test": "npm run test:action && npm run test:installer && npm run self-test && npm run test:graph",
     "test:action": "node src/action/core-test.mjs",
+    "test:installer": "node packages/installer/test/install-test.mjs",
     "self-test": "tsx src/handler-self-test.ts",
     "test:graph": "tsx src/graph/eval.ts",
     "test:live": "tsx src/handler-test.ts",

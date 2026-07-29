@@ -1,0 +1,26 @@
+{
+  "name": "create-iykyk",
+  "version": "0.1.0",
+  "description": "Set up IYKYK pull-request questionnaires in a GitHub repository.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nicholas-tayag/IYKYK.git"
+  },
+  "homepage": "https://github.com/nicholas-tayag/IYKYK#readme",
+  "bugs": "https://github.com/nicholas-tayag/IYKYK/issues",
+  "bin": {
+    "create-iykyk": "bin/create.mjs"
+  },
+  "files": [
+    "bin",
+    "README.md"
+  ],
+  "dependencies": {
+    "iykyk-action": "^0.1.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
