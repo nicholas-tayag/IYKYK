@@ -1,7 +1,8 @@
 # IYKYK
 
 IYKYK adds a short comprehension questionnaire to every pull request. It runs entirely in
-GitHub Actions: no server, database, Fly.io deployment, or local command is required.
+GitHub Actions using the free, rate-limited GitHub Models allowance. There is no server,
+database, deployment, API key, or local command to configure.
 
 ## How it works
 
@@ -16,12 +17,8 @@ unblock the current PR.
 
 ## Use it in this repository
 
-Add an `OPENAI_API_KEY` Actions secret under:
-
-`Settings → Secrets and variables → Actions → New repository secret`
-
-That is the only required setup. The included workflow at
-`.github/workflows/iykyk.yml` handles PR updates and answers automatically.
+Nothing else is required. The included `.github/workflows/iykyk.yml` workflow uses GitHub’s
+automatic `GITHUB_TOKEN` for repository access and GitHub Models inference.
 
 To make the check required before merging, open:
 
@@ -31,7 +28,7 @@ Select `IYKYK questionnaire` after its first run.
 
 ## Add it to another repository
 
-Add the same `OPENAI_API_KEY` secret, then create `.github/workflows/iykyk.yml`:
+Create `.github/workflows/iykyk.yml`:
 
 ```yaml
 name: IYKYK Questionnaire
@@ -44,6 +41,7 @@ on:
 
 permissions:
   contents: read
+  models: read
   pull-requests: write
   issues: write
   checks: write
@@ -59,16 +57,18 @@ jobs:
       - uses: nicholas-tayag/IYKYK@main
         with:
           github-token: ${{ github.token }}
-          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
 ```
 
-The default model is `gpt-5.4-mini`. Override it with the action’s `model` input or an
-`IYKYK_MODEL` repository variable.
+The default model is `openai/gpt-4.1-mini` from the GitHub Models catalog. Override it with the
+action’s `model` input or an `IYKYK_MODEL` repository variable.
+
+Free GitHub Models usage is rate-limited. IYKYK does not opt into paid usage; if the account’s
+included allowance is exhausted, the workflow fails instead of creating a charge.
 
 ## Security and limits
 
 - IYKYK does not execute pull-request code.
-- Forked pull requests are skipped so repository secrets are not exposed.
+- Forked pull requests are skipped because their workflow tokens cannot update protected checks.
 - Diff input is token-redacted and bounded to roughly 30,000 characters.
 - Questionnaire state is stored in an IYKYK-owned hidden PR comment.
 - Only comments of at least 80 characters are considered answers.
@@ -81,4 +81,4 @@ npm test
 npm run build
 ```
 
-The action’s core tests do not use GitHub, OpenAI, or network credentials.
+The action’s core tests do not use GitHub Models or network credentials.

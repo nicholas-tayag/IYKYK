@@ -5,10 +5,9 @@ import {
 } from './core.mjs';
 
 const githubToken = required('IYKYK_GITHUB_TOKEN');
-const openaiKey = required('IYKYK_OPENAI_API_KEY');
 const eventPath = required('GITHUB_EVENT_PATH');
 const repository = required('GITHUB_REPOSITORY');
-const model = process.env.IYKYK_MODEL || 'gpt-5.4-mini';
+const model = process.env.IYKYK_MODEL || 'openai/gpt-4.1-mini';
 const minimumAnswerLength = Number(process.env.IYKYK_MINIMUM_ANSWER_LENGTH || 80);
 const [owner, repo] = repository.split('/');
 const event = JSON.parse(await readFile(eventPath, 'utf8'));
@@ -46,17 +45,22 @@ async function githubText(path, accept) {
   return response.text();
 }
 
-async function openai(system, user) {
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+async function infer(system, user) {
+  const response = await fetch('https://models.github.ai/inference/chat/completions', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${openaiKey}`, 'Content-Type': 'application/json' },
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${githubToken}`,
+      'Content-Type': 'application/json',
+      'X-GitHub-Api-Version': '2022-11-28',
+    },
     body: JSON.stringify({
       model,
       response_format: { type: 'json_object' },
       messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
     }),
   });
-  if (!response.ok) throw new Error(`OpenAI request failed (${response.status}): ${await response.text()}`);
+  if (!response.ok) throw new Error(`GitHub Models request failed (${response.status}): ${await response.text()}`);
   const data = await response.json();
   return data.choices?.[0]?.message?.content || '';
 }
@@ -101,7 +105,7 @@ async function onPullRequest(pr) {
     `/repos/${owner}/${repo}/pulls/${pr.number}`,
     'application/vnd.github.v3.diff',
   ));
-  const raw = await openai(
+  const raw = await infer(
     'You create a concise pull-request comprehension questionnaire. Return JSON only: {"questions":[2-4 questions],"rubric":[matching private grading criteria]}. Ask about mechanisms, tradeoffs, and failure modes. Do not ask for a diff summary.',
     `Repository: ${repository}\nPR #${pr.number}: ${pr.title}\n\nDIFF:\n${diff}`,
   );
@@ -126,7 +130,7 @@ async function onComment() {
     console.log('No current IYKYK questionnaire exists for this PR comment.');
     return;
   }
-  const raw = await openai(
+  const raw = await infer(
     'Grade whether the explanation demonstrates the supplied rubric in the author’s own words. Return JSON only: {"pass":boolean,"feedback":"brief actionable feedback"}. Require mechanisms and failure modes, not line-by-line paraphrase.',
     `QUESTIONS:\n${state.questions.map((q, i) => `${i + 1}. ${q}`).join('\n')}\n\nRUBRIC:\n${state.rubric.map((r, i) => `${i + 1}. ${r}`).join('\n')}\n\nEXPLANATION:\n${answer}`,
   );

@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  models: read
   pull-requests: write
   issues: write
   checks: write
@@ -30,5 +31,4 @@ jobs:
         uses: ./.iykyk-action
         with:
           github-token: ${{ github.token }}
-          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-          model: ${{ vars.IYKYK_MODEL || 'gpt-5.4-mini' }}
+          model: ${{ vars.IYKYK_MODEL || 'openai/gpt-4.1-mini' }}
