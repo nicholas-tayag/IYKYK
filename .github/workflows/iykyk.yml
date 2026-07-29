@@ -14,21 +14,7 @@ permissions:
   checks: write
 
 jobs:
-  questionnaire:
-    if: >-
-      github.event_name == 'pull_request' ||
-      (github.event_name == 'issue_comment' && github.event.issue.pull_request)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Check out trusted IYKYK action
-        uses: actions/checkout@v4
-        with:
-          repository: nicholas-tayag/IYKYK
-          ref: main
-          path: .iykyk-action
-      - name: Run questionnaire
-        uses: ./.iykyk-action
-        with:
-          github-token: ${{ github.token }}
-          model: ${{ vars.IYKYK_MODEL || 'openai/gpt-4.1-mini' }}
+  iykyk:
+    uses: ./.github/workflows/reusable-iykyk.yml
+    with:
+      model: ${{ vars.IYKYK_MODEL || 'openai/gpt-4.1-mini' }}

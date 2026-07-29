@@ -1,0 +1,43 @@
+name: Reusable IYKYK Questionnaire
+
+on:
+  workflow_call:
+    inputs:
+      model:
+        description: GitHub Models catalog ID.
+        required: false
+        type: string
+        default: openai/gpt-4.1-mini
+      minimum-answer-length:
+        description: Minimum PR comment length to grade.
+        required: false
+        type: number
+        default: 80
+
+permissions:
+  contents: read
+  models: read
+  pull-requests: write
+  issues: write
+  checks: write
+
+jobs:
+  questionnaire:
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out trusted IYKYK action
+        uses: actions/checkout@v4
+        with:
+          repository: nicholas-tayag/IYKYK
+          ref: main
+          path: .iykyk-action
+      - name: Run questionnaire
+        uses: ./.iykyk-action
+        with:
+          github-token: ${{ github.token }}
+          model: ${{ inputs.model }}
+          minimum-answer-length: ${{ inputs.minimum-answer-length }}

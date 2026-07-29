@@ -47,17 +47,12 @@ permissions:
   checks: write
 
 jobs:
-  questionnaire:
-    if: >-
-      github.event_name == 'pull_request' ||
-      (github.event_name == 'issue_comment' && github.event.issue.pull_request)
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: nicholas-tayag/IYKYK@main
-        with:
-          github-token: ${{ github.token }}
+  iykyk:
+    uses: nicholas-tayag/IYKYK/.github/workflows/reusable-iykyk.yml@main
 ```
+
+Add that caller workflow only to the projects where you want IYKYK enabled. All questionnaire
+logic stays centralized here, so updates apply to every opted-in repository automatically.
 
 The default model is `openai/gpt-4.1-mini` from the GitHub Models catalog. Override it with the
 action’s `model` input or an `IYKYK_MODEL` repository variable.

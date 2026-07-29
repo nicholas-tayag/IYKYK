@@ -45,7 +45,7 @@ async function githubText(path, accept) {
   return response.text();
 }
 
-async function infer(system, user) {
+async function infer(system, user, schema) {
   const response = await fetch('https://models.github.ai/inference/chat/completions', {
     method: 'POST',
     headers: {
@@ -56,7 +56,10 @@ async function infer(system, user) {
     },
     body: JSON.stringify({
       model,
-      response_format: { type: 'json_object' },
+      response_format: {
+        type: 'json_schema',
+        json_schema: { name: schema.name, strict: true, schema: schema.value },
+      },
       messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
     }),
   });
@@ -64,6 +67,29 @@ async function infer(system, user) {
   const data = await response.json();
   return data.choices?.[0]?.message?.content || '';
 }
+
+const questionnaireSchema = {
+  name: 'iykyk_questionnaire',
+  value: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      questions: { type: 'array', minItems: 2, maxItems: 4, items: { type: 'string' } },
+      rubric: { type: 'array', minItems: 2, maxItems: 4, items: { type: 'string' } },
+    },
+    required: ['questions', 'rubric'],
+  },
+};
+
+const gradeSchema = {
+  name: 'iykyk_grade',
+  value: {
+    type: 'object',
+    additionalProperties: false,
+    properties: { pass: { type: 'boolean' }, feedback: { type: 'string' } },
+    required: ['pass', 'feedback'],
+  },
+};
 
 async function listComments(prNumber) {
   return github(`/repos/${owner}/${repo}/issues/${prNumber}/comments?per_page=100`);
@@ -108,6 +134,7 @@ async function onPullRequest(pr) {
   const raw = await infer(
     'You create a concise pull-request comprehension questionnaire. Return JSON only: {"questions":[2-4 questions],"rubric":[matching private grading criteria]}. Ask about mechanisms, tradeoffs, and failure modes. Do not ask for a diff summary.',
     `Repository: ${repository}\nPR #${pr.number}: ${pr.title}\n\nDIFF:\n${diff}`,
+    questionnaireSchema,
   );
   const questionnaire = validateQuestionnaire(parseModelJson(raw));
   const state = { version: 1, id: stateId(repository, pr.number, pr.head.sha), prNumber: pr.number, headSha: pr.head.sha, ...questionnaire };
@@ -133,6 +160,7 @@ async function onComment() {
   const raw = await infer(
     'Grade whether the explanation demonstrates the supplied rubric in the author’s own words. Return JSON only: {"pass":boolean,"feedback":"brief actionable feedback"}. Require mechanisms and failure modes, not line-by-line paraphrase.',
     `QUESTIONS:\n${state.questions.map((q, i) => `${i + 1}. ${q}`).join('\n')}\n\nRUBRIC:\n${state.rubric.map((r, i) => `${i + 1}. ${r}`).join('\n')}\n\nEXPLANATION:\n${answer}`,
+    gradeSchema,
   );
   const grade = validateGrade(parseModelJson(raw));
   await upsertCheck(pr.head.sha, grade.pass ? 'success' : 'action_required', grade.pass ? 'Explanation accepted' : 'Explanation incomplete', grade.feedback);
