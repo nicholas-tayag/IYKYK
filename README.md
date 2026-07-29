@@ -65,6 +65,16 @@ action’s `model` input or an `IYKYK_MODEL` repository variable.
 Free GitHub Models usage is rate-limited. IYKYK does not opt into paid usage; if the account’s
 included allowance is exhausted, the workflow fails instead of creating a charge.
 
+Set `question-count` to `2`, `3`, or `4` when you want a shorter or deeper questionnaire:
+
+```yaml
+      - uses: nicholas-tayag/IYKYK@main
+        with:
+          github-token: ${{ github.token }}
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          question-count: 2
+```
+
 ## Security and limits
 
 - IYKYK does not execute pull-request code.
