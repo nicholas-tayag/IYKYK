@@ -15,4 +15,4 @@ permissions:
 
 jobs:
   iykyk:
-    uses: nicholas-tayag/IYKYK/.github/workflows/reusable-iykyk.yml@main
+    uses: nicholas-tayag/IYKYK/.github/workflows/reusable-iykyk.yml@v1

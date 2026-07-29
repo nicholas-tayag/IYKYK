@@ -75,7 +75,7 @@ permissions:
 
 jobs:
   iykyk:
-    uses: nicholas-tayag/IYKYK/.github/workflows/reusable-iykyk.yml@main
+    uses: nicholas-tayag/IYKYK/.github/workflows/reusable-iykyk.yml@v1
 ```
 
 The caller stays small while the implementation remains centralized in IYKYK. Improvements to the
