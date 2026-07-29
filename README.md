@@ -106,13 +106,15 @@ allowance is exhausted, the workflow fails instead of creating a charge.
 ## Development
 
 ```bash
-npm install
+npm ci
 npm test
-npm run build
 ```
 
-The test suite validates action state, redaction, rendering, installer behavior, graph analysis,
-and the local PR lifecycle without GitHub Models credentials or external network calls.
+The test suite validates action state, redaction, rendering, installer behavior, and setup-wizard
+behavior without GitHub Models credentials or external network calls.
+
+See [Architecture](docs/ARCHITECTURE.md), [Contributing](CONTRIBUTING.md), and
+[Security](SECURITY.md) for implementation and project policies.
 
 ## Publishing
 

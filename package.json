@@ -5,29 +5,9 @@
   "type": "module",
   "description": "IYKYK: a human comprehension gate for GitHub pull requests.",
   "scripts": {
-    "build": "tsc",
-    "test": "npm run test:action && npm run test:installer && npm run test:wizard && npm run self-test && npm run test:graph",
+    "test": "npm run test:action && npm run test:installer && npm run test:wizard",
     "test:action": "node src/action/core-test.mjs",
     "test:installer": "node packages/installer/test/install-test.mjs",
-    "test:wizard": "node packages/iykyk-pr/test/wizard-test.mjs",
-    "self-test": "tsx src/handler-self-test.ts",
-    "test:graph": "tsx src/graph/eval.ts",
-    "test:live": "tsx src/handler-test.ts",
-    "start": "probot run ./dist/app.js",
-    "roundtrip": "tsx src/roundtrip.ts"
-  },
-  "dependencies": {
-    "@reckon/core": "file:vendor/reckon-core-0.5.0.tgz",
-    "@supabase/supabase-js": "^2.45.0",
-    "openai": "^4.67.0",
-    "probot": "^13.4.0",
-    "tar-stream": "^3.2.0",
-    "typescript": "^5.6.0"
-  },
-  "devDependencies": {
-    "@types/node": "^22.0.0",
-    "@types/tar-stream": "^3.1.4",
-    "smee-client": "^5.0.0",
-    "tsx": "^4.19.0"
+    "test:wizard": "node packages/iykyk-pr/test/wizard-test.mjs"
   }
 }
