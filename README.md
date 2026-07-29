@@ -9,28 +9,34 @@ to run, database to maintain, or API key to buy.
 
 ## Quick start
 
-Run either command from the repository where you want IYKYK:
+Run one command from any cloned GitHub repository:
 
 ```bash
-npm create iykyk
+npx iykyk-pr
 ```
 
-or:
+The setup wizard checks your GitHub access, creates an isolated `iykyk/setup` branch through the
+GitHub API, and opens a ready-to-merge pull request. Your current branch and local changes are never
+touched.
+
+```text
+IYKYK setup wizard
+
+✓ Created workflow on iykyk/setup
+✓ Opened setup PR: https://github.com/owner/repo/pull/12
+
+Merge the PR and IYKYK will run automatically.
+```
+
+If you prefer to manage Git yourself, write the workflow locally instead:
 
 ```bash
-npx iykyk-action
+npx iykyk-pr --local
 ```
 
-Then commit the generated workflow:
-
-```bash
-git add .github/workflows/iykyk.yml
-git commit -m "Add IYKYK"
-git push
-```
-
-That is the complete setup. From then on, IYKYK runs automatically whenever a pull request is
-opened or updated. You never need to run either setup command again.
+Both `npx iykyk-pr` and `npx iykyk-pr setup-wizard` launch the same wizard. After the setup PR is
+merged, IYKYK runs automatically whenever a pull request is opened or updated. You never need to
+run the setup command again.
 
 The installer is idempotent and never overwrites an existing customized workflow.
 
@@ -110,9 +116,10 @@ and the local PR lifecycle without GitHub Models credentials or external network
 
 ## Publishing
 
-IYKYK uses two small npm packages:
+IYKYK uses three small npm packages:
 
 - `iykyk-action` contains the zero-dependency installer.
 - `create-iykyk` provides the friendlier `npm create iykyk` alias.
+- `iykyk-pr` provides the recommended setup wizard and setup-PR automation.
 
-Publish `iykyk-action` first, followed by `create-iykyk`.
+Publish `iykyk-action` first because both onboarding packages depend on it.
