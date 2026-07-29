@@ -1,72 +1,84 @@
 # IYKYK
 
-IYKYK is a GitHub App that asks one question before a pull request merges:
+IYKYK adds a short comprehension questionnaire to every pull request. It runs entirely in
+GitHub Actions: no server, database, Fly.io deployment, or local command is required.
 
-> Does a human understand the mechanism they are shipping?
+## How it works
 
-It complements normal CI and AI review. CI checks whether the code passes. IYKYK checks
-whether a reviewer can explain the important change in their own words.
+1. Open a pull request or push another commit to it.
+2. IYKYK reads the diff and posts 2–4 mechanism questions.
+3. The `IYKYK questionnaire` check remains incomplete.
+4. Reply to the questionnaire in your own words.
+5. IYKYK grades the explanation and turns the check green when it passes.
 
-## MVP flow
+Every new push creates a questionnaire for the new head commit, so an answer for stale code cannot
+unblock the current PR.
 
-1. A pull request opens or is updated.
-2. IYKYK classifies the diff and skips trivial or peripheral-only changes.
-3. For load-bearing changes, it builds a bounded, in-memory repository graph.
-4. A model generates a small set of mechanism questions.
-5. A reviewer replies in the PR thread.
-6. An independent grading pass either opens the gate or names the single missing concept.
+## Use it in this repository
 
-The webhook is acknowledged immediately. Long-running graph and model work runs asynchronously,
-which keeps GitHub delivery reliable. The current implementation uses Supabase for durable gate
-state and OpenAI for decomposition and grading.
+Add an `OPENAI_API_KEY` Actions secret under:
 
-## Local development
+`Settings → Secrets and variables → Actions → New repository secret`
+
+That is the only required setup. The included workflow at
+`.github/workflows/iykyk.yml` handles PR updates and answers automatically.
+
+To make the check required before merging, open:
+
+`Settings → Rules → Rulesets → New branch ruleset → Require status checks`
+
+Select `IYKYK questionnaire` after its first run.
+
+## Add it to another repository
+
+Add the same `OPENAI_API_KEY` secret, then create `.github/workflows/iykyk.yml`:
+
+```yaml
+name: IYKYK Questionnaire
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  checks: write
+
+jobs:
+  questionnaire:
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: nicholas-tayag/IYKYK@main
+        with:
+          github-token: ${{ github.token }}
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+```
+
+The default model is `gpt-5.4-mini`. Override it with the action’s `model` input or an
+`IYKYK_MODEL` repository variable.
+
+## Security and limits
+
+- IYKYK does not execute pull-request code.
+- Forked pull requests are skipped so repository secrets are not exposed.
+- Diff input is token-redacted and bounded to roughly 30,000 characters.
+- Questionnaire state is stored in an IYKYK-owned hidden PR comment.
+- Only comments of at least 80 characters are considered answers.
+
+## Development
 
 ```bash
 npm install
-npm run build
 npm test
+npm run build
 ```
 
-`npm test` runs a bounded, credential-free PR self-test against IYKYK-shaped events for this
-repository. It drives the real opened, comment, and synchronize handlers with an in-memory store,
-a deterministic grader, and a fake Octokit backed by an allowlisted tarball of local IYKYK source
-files. It does not need GitHub, Supabase, or OpenAI credentials and fails if code attempts a global
-network request. This is the command to run on IYKYK pull requests before enabling the app in other
-repositories.
-
-The existing live integration round trip remains available as `npm run test:live`; it requires the
-Supabase and OpenAI variables below and exercises those real services.
-
-Required environment variables for a live run:
-
-```text
-APP_ID
-PRIVATE_KEY
-WEBHOOK_SECRET
-SUPABASE_URL
-SUPABASE_SECRET_KEY
-OPENAI_API_KEY
-```
-
-Optional controls use the `IYKYK_` prefix: `IYKYK_GRADER_MODEL`, `IYKYK_DAILY_PER_INSTALL`,
-and `IYKYK_DAILY_GLOBAL`.
-
-## Architecture
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the current system and scale-out plan.
-
-The deliberate boundaries are:
-
-- GitHub adapter: webhooks, checks, comments, and installation permissions.
-- Gate orchestration: idempotent PR state transitions and policy decisions.
-- Intelligence ports: repository context, decomposition, grading, and closeout.
-- Persistence port: checkpoints and attempts, with Supabase as the first adapter.
-- Background execution: durable jobs are the next scale step beyond the current fire-and-forget worker.
-
-## Product direction
-
-IYKYK should grow from a merge gate into a lightweight “understanding layer” for engineering:
-review-time comprehension, reusable explanations, onboarding context, and signals about which
-parts of a codebase are hardest to reason about. Keep the merge decision explainable, bounded,
-and reversible as those surfaces expand.
+The action’s core tests do not use GitHub, OpenAI, or network credentials.

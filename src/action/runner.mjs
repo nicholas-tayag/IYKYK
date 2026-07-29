@@ -1,0 +1,126 @@
+import { readFile } from 'node:fs/promises';
+import {
+  CHECK_NAME, QUESTION_MARKER, boundedDiff, decodeState, parseModelJson, renderQuestionnaire,
+  renderResult, stateId, validateGrade, validateQuestionnaire,
+} from './core.mjs';
+
+const githubToken = required('IYKYK_GITHUB_TOKEN');
+const openaiKey = required('IYKYK_OPENAI_API_KEY');
+const eventPath = required('GITHUB_EVENT_PATH');
+const repository = required('GITHUB_REPOSITORY');
+const model = process.env.IYKYK_MODEL || 'gpt-5.4-mini';
+const minimumAnswerLength = Number(process.env.IYKYK_MINIMUM_ANSWER_LENGTH || 80);
+const [owner, repo] = repository.split('/');
+const event = JSON.parse(await readFile(eventPath, 'utf8'));
+
+function required(name) {
+  const value = process.env[name];
+  if (!value) throw new Error(`missing required environment variable: ${name}`);
+  return value;
+}
+
+async function github(path, options = {}) {
+  const response = await fetch(`https://api.github.com${path}`, {
+    ...options,
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${githubToken}`,
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...options.headers,
+    },
+  });
+  if (!response.ok) throw new Error(`GitHub ${options.method || 'GET'} ${path} failed (${response.status}): ${await response.text()}`);
+  if (response.status === 204) return null;
+  return response.json();
+}
+
+async function openai(system, user) {
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${openaiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model,
+      response_format: { type: 'json_object' },
+      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+    }),
+  });
+  if (!response.ok) throw new Error(`OpenAI request failed (${response.status}): ${await response.text()}`);
+  const data = await response.json();
+  return data.choices?.[0]?.message?.content || '';
+}
+
+async function listComments(prNumber) {
+  return github(`/repos/${owner}/${repo}/issues/${prNumber}/comments?per_page=100`);
+}
+
+async function upsertQuestionComment(prNumber, body) {
+  const comments = await listComments(prNumber);
+  const existing = comments.find((comment) => comment.user?.login === 'github-actions[bot]' && comment.body?.includes(QUESTION_MARKER));
+  if (existing) {
+    await github(`/repos/${owner}/${repo}/issues/comments/${existing.id}`, { method: 'PATCH', body: JSON.stringify({ body }) });
+  } else {
+    await github(`/repos/${owner}/${repo}/issues/${prNumber}/comments`, { method: 'POST', body: JSON.stringify({ body }) });
+  }
+}
+
+async function upsertCheck(headSha, conclusion, title, summary) {
+  const checks = await github(`/repos/${owner}/${repo}/commits/${headSha}/check-runs?check_name=${encodeURIComponent(CHECK_NAME)}`);
+  const existing = checks.check_runs?.find((check) => check.name === CHECK_NAME);
+  const payload = { name: CHECK_NAME, head_sha: headSha, status: 'completed', conclusion, output: { title, summary } };
+  if (existing) {
+    await github(`/repos/${owner}/${repo}/check-runs/${existing.id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+  } else {
+    await github(`/repos/${owner}/${repo}/check-runs`, { method: 'POST', body: JSON.stringify(payload) });
+  }
+}
+
+async function onPullRequest(pr) {
+  if (pr.head.repo.full_name !== repository) {
+    console.log('IYKYK skips forked PRs because repository secrets are intentionally unavailable.');
+    return;
+  }
+  if (pr.draft && event.action !== 'ready_for_review') {
+    console.log('IYKYK waits until the draft is marked ready for review.');
+    return;
+  }
+  const diffResponse = await fetch(pr.diff_url, { headers: { Authorization: `Bearer ${githubToken}`, Accept: 'application/vnd.github.v3.diff' } });
+  if (!diffResponse.ok) throw new Error(`failed to fetch PR diff (${diffResponse.status})`);
+  const diff = boundedDiff(await diffResponse.text());
+  const raw = await openai(
+    'You create a concise pull-request comprehension questionnaire. Return JSON only: {"questions":[2-4 questions],"rubric":[matching private grading criteria]}. Ask about mechanisms, tradeoffs, and failure modes. Do not ask for a diff summary.',
+    `Repository: ${repository}\nPR #${pr.number}: ${pr.title}\n\nDIFF:\n${diff}`,
+  );
+  const questionnaire = validateQuestionnaire(parseModelJson(raw));
+  const state = { version: 1, id: stateId(repository, pr.number, pr.head.sha), prNumber: pr.number, headSha: pr.head.sha, ...questionnaire };
+  await upsertQuestionComment(pr.number, renderQuestionnaire(state));
+  await upsertCheck(pr.head.sha, 'action_required', 'Explanation required', 'Reply to the IYKYK questionnaire before this PR is reviewed or merged.');
+  console.log(`IYKYK posted ${questionnaire.questions.length} questions for PR #${pr.number}.`);
+}
+
+async function onComment() {
+  if (!event.issue?.pull_request || event.comment?.user?.type === 'Bot') return;
+  const answer = String(event.comment?.body || '').trim();
+  if (answer.length < minimumAnswerLength || answer.includes(QUESTION_MARKER)) return;
+  const prNumber = event.issue.number;
+  const pr = await github(`/repos/${owner}/${repo}/pulls/${prNumber}`);
+  if (pr.head.repo.full_name !== repository) return;
+  const comments = await listComments(prNumber);
+  const questionComment = [...comments].reverse().find((comment) => comment.user?.login === 'github-actions[bot]' && comment.body?.includes(QUESTION_MARKER));
+  const state = questionComment ? decodeState(questionComment.body) : null;
+  if (!state || state.headSha !== pr.head.sha) {
+    console.log('No current IYKYK questionnaire exists for this PR comment.');
+    return;
+  }
+  const raw = await openai(
+    'Grade whether the explanation demonstrates the supplied rubric in the author’s own words. Return JSON only: {"pass":boolean,"feedback":"brief actionable feedback"}. Require mechanisms and failure modes, not line-by-line paraphrase.',
+    `QUESTIONS:\n${state.questions.map((q, i) => `${i + 1}. ${q}`).join('\n')}\n\nRUBRIC:\n${state.rubric.map((r, i) => `${i + 1}. ${r}`).join('\n')}\n\nEXPLANATION:\n${answer}`,
+  );
+  const grade = validateGrade(parseModelJson(raw));
+  await upsertCheck(pr.head.sha, grade.pass ? 'success' : 'action_required', grade.pass ? 'Explanation accepted' : 'Explanation incomplete', grade.feedback);
+  await github(`/repos/${owner}/${repo}/issues/${prNumber}/comments`, { method: 'POST', body: JSON.stringify({ body: renderResult(grade.pass, grade.feedback) }) });
+  console.log(`IYKYK graded PR #${prNumber}: ${grade.pass ? 'PASS' : 'RETRY'}.`);
+}
+
+if (event.pull_request) await onPullRequest(event.pull_request);
+else if (event.comment) await onComment();
+else console.log('IYKYK ignored an unsupported event.');

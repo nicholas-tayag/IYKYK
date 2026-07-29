@@ -1,0 +1,31 @@
+name: IYKYK Questionnaire
+description: Ask and grade a short PR comprehension questionnaire entirely in GitHub Actions.
+branding:
+  icon: check-circle
+  color: purple
+inputs:
+  github-token:
+    description: GitHub token used to read PRs, post comments, and update checks.
+    required: true
+  openai-api-key:
+    description: OpenAI API key used to generate and grade the questionnaire.
+    required: true
+  model:
+    description: OpenAI model used for generation and grading.
+    required: false
+    default: gpt-5.4-mini
+  minimum-answer-length:
+    description: Minimum explanation length before grading.
+    required: false
+    default: "80"
+runs:
+  using: composite
+  steps:
+    - name: Run IYKYK
+      shell: bash
+      env:
+        IYKYK_GITHUB_TOKEN: ${{ inputs.github-token }}
+        IYKYK_OPENAI_API_KEY: ${{ inputs.openai-api-key }}
+        IYKYK_MODEL: ${{ inputs.model }}
+        IYKYK_MINIMUM_ANSWER_LENGTH: ${{ inputs.minimum-answer-length }}
+      run: node "$GITHUB_ACTION_PATH/src/action/runner.mjs"

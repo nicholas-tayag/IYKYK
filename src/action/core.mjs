@@ -1,0 +1,66 @@
+import crypto from 'node:crypto';
+
+export const CHECK_NAME = 'IYKYK questionnaire';
+export const QUESTION_MARKER = '<!-- iykyk:questionnaire -->';
+export const STATE_PREFIX = '<!-- iykyk-state:';
+
+export function encodeState(state) {
+  return Buffer.from(JSON.stringify(state), 'utf8').toString('base64url');
+}
+
+export function decodeState(body) {
+  const start = body.indexOf(STATE_PREFIX);
+  if (start < 0) return null;
+  const valueStart = start + STATE_PREFIX.length;
+  const end = body.indexOf(' -->', valueStart);
+  if (end < 0) return null;
+  try {
+    const value = JSON.parse(Buffer.from(body.slice(valueStart, end), 'base64url').toString('utf8'));
+    if (!value || typeof value !== 'object' || !Array.isArray(value.questions) || !Array.isArray(value.rubric)) return null;
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+export function boundedDiff(diff, maxChars = 30_000) {
+  const clean = String(diff || '').replace(/[A-Za-z0-9+/=_-]{48,}/g, '[REDACTED_TOKEN]');
+  if (clean.length <= maxChars) return clean;
+  const half = Math.floor((maxChars - 80) / 2);
+  return `${clean.slice(0, half)}\n\n[... diff truncated by IYKYK ...]\n\n${clean.slice(-half)}`;
+}
+
+export function renderQuestionnaire(state) {
+  const list = state.questions.map((question, index) => `${index + 1}. ${question}`).join('\n');
+  return `${QUESTION_MARKER}\n## 🧠 IYKYK: explain before review\n\nBefore this PR is ready, explain the mechanism in your own words:\n\n${list}\n\nReply with one explanation that addresses each question. IYKYK will grade the next substantial comment and update the check automatically.\n\n_Head: \`${state.headSha.slice(0, 12)}\`_\n${STATE_PREFIX}${encodeState(state)} -->`;
+}
+
+export function renderResult(pass, feedback) {
+  const title = pass ? '## ✅ IYKYK: understood' : '## 🟣 IYKYK: one more pass';
+  return `<!-- iykyk:result -->\n${title}\n\n${feedback}`;
+}
+
+export function parseModelJson(text) {
+  const trimmed = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const value = JSON.parse(trimmed);
+  if (!value || typeof value !== 'object') throw new Error('model returned a non-object JSON value');
+  return value;
+}
+
+export function validateQuestionnaire(value) {
+  const questions = Array.isArray(value.questions) ? value.questions.filter((x) => typeof x === 'string' && x.trim()).slice(0, 4) : [];
+  const rubric = Array.isArray(value.rubric) ? value.rubric.filter((x) => typeof x === 'string' && x.trim()).slice(0, 4) : [];
+  if (questions.length < 2 || questions.length !== rubric.length) throw new Error('model must return 2-4 questions with matching rubric entries');
+  return { questions, rubric };
+}
+
+export function validateGrade(value) {
+  if (typeof value.pass !== 'boolean' || typeof value.feedback !== 'string' || !value.feedback.trim()) {
+    throw new Error('model grade must contain pass and feedback');
+  }
+  return { pass: value.pass, feedback: value.feedback.trim().slice(0, 2_000) };
+}
+
+export function stateId(repo, prNumber, headSha) {
+  return crypto.createHash('sha256').update(`${repo}:${prNumber}:${headSha}`).digest('hex').slice(0, 20);
+}
