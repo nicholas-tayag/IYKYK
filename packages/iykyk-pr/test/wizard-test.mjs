@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { access, chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { installLocally, parseArgs } from "../src/wizard.mjs";
+import { installLocally, parseArgs, runWizard } from "../src/wizard.mjs";
 
 const packageRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const tempRoot = await mkdtemp(path.join(os.tmpdir(), "iykyk-wizard-"));
@@ -42,5 +43,23 @@ const calls = await readFile(logPath, "utf8");
 assert.match(calls, /git\/refs -f ref=refs\/heads\/iykyk\/setup -f sha=abc123/);
 assert.match(calls, /contents\/.github\/workflows\/iykyk.yml/);
 assert.match(calls, /pr create --repo owner\/demo --base main --head iykyk\/setup/);
+
+const cancelledRepo = path.join(tempRoot, "cancelled");
+await mkdir(cancelledRepo);
+const originalLog = console.log;
+const cancelledLogs = [];
+console.log = (message = "") => cancelledLogs.push(String(message));
+const cancelledResult = await runWizard([], cancelledRepo, {
+  confirmSetupPr: async () => false,
+});
+console.log = originalLog;
+assert.equal(cancelledResult.status, "cancelled");
+assert.match(cancelledLogs.join("\n"), /No changes made\./);
+try {
+  await access(path.join(cancelledRepo, ".github", "workflows", "iykyk.yml"), constants.F_OK);
+  assert.fail("Expected cancelled wizard run to avoid writing a local workflow.");
+} catch (error) {
+  assert.equal(error.code, "ENOENT");
+}
 
 console.log("IYKYK setup wizard passed local safety and GitHub PR automation tests.");

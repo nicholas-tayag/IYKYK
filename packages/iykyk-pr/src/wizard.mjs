@@ -111,17 +111,26 @@ async function confirmSetupPr() {
   return !/^n(?:o)?$/i.test(answer.trim());
 }
 
-export async function runWizard(argv = process.argv.slice(2), cwd = process.cwd()) {
+export async function runWizard(
+  argv = process.argv.slice(2),
+  cwd = process.cwd(),
+  helpers = {},
+) {
   const options = parseArgs(argv);
+  const confirm = helpers.confirmSetupPr || confirmSetupPr;
   if (options.help) return printHelp();
 
   console.log("\nIYKYK setup wizard\n");
-  if (options.local || (!options.yes && !(await confirmSetupPr()))) {
+  if (options.local) {
     const result = await installLocally(cwd);
     if (result.status === "created") console.log(`✓ Created ${WORKFLOW_PATH}\n\nCommit and push the file to activate IYKYK.`);
     else if (result.status === "current") console.log("✓ IYKYK is already installed and current.");
     else console.log(`! ${WORKFLOW_PATH} already exists with custom content; left it unchanged.`);
     return result;
+  }
+  if (!options.yes && !(await confirm())) {
+    console.log("No changes made. Run `npx iykyk-pr --local` if you want to write the workflow locally instead.");
+    return { status: "cancelled" };
   }
 
   console.log("Checking GitHub access...");
