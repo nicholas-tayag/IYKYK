@@ -16,13 +16,28 @@ assert.deepEqual(parseArgs(["setup-wizard", "--yes"]), {
   branch: null,
   help: false,
   local: false,
+  printWorkflow: false,
   yes: true,
 });
-assert.deepEqual(parseArgs(["--local"]), { branch: null, help: false, local: true, yes: false });
+assert.deepEqual(parseArgs(["--local"]), {
+  branch: null,
+  help: false,
+  local: true,
+  printWorkflow: false,
+  yes: false,
+});
 assert.deepEqual(parseArgs(["--branch", "iykyk/demo"]), {
   branch: "iykyk/demo",
   help: false,
   local: false,
+  printWorkflow: false,
+  yes: false,
+});
+assert.deepEqual(parseArgs(["--print-workflow"]), {
+  branch: null,
+  help: false,
+  local: false,
+  printWorkflow: true,
   yes: false,
 });
 assert.throws(() => parseArgs(["--wat"]), /Unknown option: --wat/);
@@ -75,6 +90,14 @@ const customBranchCalls = await readFile(customBranchLogPath, "utf8");
 assert.match(customBranchCalls, /git\/ref\/heads\/iykyk\/manual-setup/);
 assert.match(customBranchCalls, /git\/refs -f ref=refs\/heads\/iykyk\/manual-setup(?:-\d+)? -f sha=abc123/);
 assert.match(customBranchCalls, /pr create --repo owner\/demo --base main --head iykyk\/manual-setup(?:-\d+)?/);
+
+const printed = spawnSync("node", [path.join(packageRoot, "bin", "iykyk.mjs"), "--print-workflow"], {
+  cwd: fakeRepo,
+  encoding: "utf8",
+});
+assert.equal(printed.status, 0, printed.stderr);
+assert.match(printed.stdout, /name: IYKYK Questionnaire/);
+assert.match(printed.stdout, /uses: nicholas-tayag\/IYKYK\/\.github\/workflows\/reusable-iykyk\.yml@v1/);
 
 const cancelledRepo = path.join(tempRoot, "cancelled");
 await mkdir(cancelledRepo);

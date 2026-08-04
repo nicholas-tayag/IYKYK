@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const WORKFLOW_PATH = ".github/workflows/iykyk.yml";
 
 export function parseArgs(argv) {
-  const allowedFlags = new Set(["--help", "-h", "--local", "--yes", "-y", "--branch"]);
+  const allowedFlags = new Set(["--help", "-h", "--local", "--print-workflow", "--yes", "-y", "--branch"]);
   const allowedCommands = new Set(["setup-wizard"]);
   const args = new Set();
   let branch = null;
@@ -42,6 +42,7 @@ export function parseArgs(argv) {
     branch,
     help: args.has("--help") || args.has("-h"),
     local: args.has("--local"),
+    printWorkflow: args.has("--print-workflow"),
     yes: args.has("--yes") || args.has("-y"),
   };
 }
@@ -128,7 +129,7 @@ export async function openSetupPr(cwd, template, preferredBranch) {
 }
 
 function printHelp() {
-  console.log(`IYKYK setup wizard\n\nUsage:\n  npx iykyk-pr                 Open a setup PR\n  npx iykyk-pr setup-wizard    Open a setup PR\n  npx iykyk-pr --local         Write the workflow locally\n  npx iykyk-pr --help          Show this help`);
+  console.log(`IYKYK setup wizard\n\nUsage:\n  npx iykyk-pr                 Open a setup PR\n  npx iykyk-pr setup-wizard    Open a setup PR\n  npx iykyk-pr --local         Write the workflow locally\n  npx iykyk-pr --print-workflow  Print the reusable caller workflow\n  npx iykyk-pr --help          Show this help`);
 }
 
 async function confirmSetupPr() {
@@ -147,6 +148,11 @@ export async function runWizard(
   const options = parseArgs(argv);
   const confirm = helpers.confirmSetupPr || confirmSetupPr;
   if (options.help) return printHelp();
+  if (options.printWorkflow) {
+    const template = await loadTemplate();
+    console.log(template.trimEnd());
+    return { status: "printed", template };
+  }
 
   console.log("\nIYKYK setup wizard\n");
   if (options.local) {
