@@ -9,7 +9,21 @@ import { fileURLToPath } from "node:url";
 const WORKFLOW_PATH = ".github/workflows/iykyk.yml";
 
 export function parseArgs(argv) {
-  const args = new Set(argv);
+  const allowedFlags = new Set(["--help", "-h", "--local", "--yes", "-y"]);
+  const allowedCommands = new Set(["setup-wizard"]);
+  const args = new Set();
+  for (const token of argv) {
+    if (token.startsWith("-")) {
+      if (!allowedFlags.has(token)) {
+        throw new Error(`Unknown option: ${token}`);
+      }
+      args.add(token);
+      continue;
+    }
+    if (!allowedCommands.has(token)) {
+      throw new Error(`Unknown command: ${token}`);
+    }
+  }
   return {
     help: args.has("--help") || args.has("-h"),
     local: args.has("--local"),

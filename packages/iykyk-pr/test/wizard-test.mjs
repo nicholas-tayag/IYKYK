@@ -14,6 +14,8 @@ await mkdir(localRepo);
 
 assert.deepEqual(parseArgs(["setup-wizard", "--yes"]), { help: false, local: false, yes: true });
 assert.deepEqual(parseArgs(["--local"]), { help: false, local: true, yes: false });
+assert.throws(() => parseArgs(["--wat"]), /Unknown option: --wat/);
+assert.throws(() => parseArgs(["bootstrap"]), /Unknown command: bootstrap/);
 
 const localResult = await installLocally(localRepo);
 assert.equal(localResult.status, "created");
