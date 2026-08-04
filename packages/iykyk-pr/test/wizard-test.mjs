@@ -12,10 +12,22 @@ const tempRoot = await mkdtemp(path.join(os.tmpdir(), "iykyk-wizard-"));
 const localRepo = path.join(tempRoot, "local");
 await mkdir(localRepo);
 
-assert.deepEqual(parseArgs(["setup-wizard", "--yes"]), { help: false, local: false, yes: true });
-assert.deepEqual(parseArgs(["--local"]), { help: false, local: true, yes: false });
+assert.deepEqual(parseArgs(["setup-wizard", "--yes"]), {
+  branch: null,
+  help: false,
+  local: false,
+  yes: true,
+});
+assert.deepEqual(parseArgs(["--local"]), { branch: null, help: false, local: true, yes: false });
+assert.deepEqual(parseArgs(["--branch", "iykyk/demo"]), {
+  branch: "iykyk/demo",
+  help: false,
+  local: false,
+  yes: false,
+});
 assert.throws(() => parseArgs(["--wat"]), /Unknown option: --wat/);
 assert.throws(() => parseArgs(["bootstrap"]), /Unknown command: bootstrap/);
+assert.throws(() => parseArgs(["--branch"]), /--branch requires a branch name/);
 
 const localResult = await installLocally(localRepo);
 assert.equal(localResult.status, "created");
@@ -45,6 +57,24 @@ const calls = await readFile(logPath, "utf8");
 assert.match(calls, /git\/refs -f ref=refs\/heads\/iykyk\/setup -f sha=abc123/);
 assert.match(calls, /contents\/.github\/workflows\/iykyk.yml/);
 assert.match(calls, /pr create --repo owner\/demo --base main --head iykyk\/setup/);
+
+const customBranchLogPath = path.join(tempRoot, "gh-custom-branch.log");
+const customBranchRepo = path.join(tempRoot, "custom-branch");
+await mkdir(customBranchRepo);
+const customBranch = spawnSync(
+  "node",
+  [path.join(packageRoot, "bin", "iykyk.mjs"), "--yes", "--branch", "iykyk/manual-setup"],
+  {
+    cwd: customBranchRepo,
+    encoding: "utf8",
+    env: { ...process.env, PATH: `${fakeBin}:${process.env.PATH}`, IYKYK_TEST_GH_LOG: customBranchLogPath },
+  },
+);
+assert.equal(customBranch.status, 0, customBranch.stderr);
+const customBranchCalls = await readFile(customBranchLogPath, "utf8");
+assert.match(customBranchCalls, /git\/ref\/heads\/iykyk\/manual-setup/);
+assert.match(customBranchCalls, /git\/refs -f ref=refs\/heads\/iykyk\/manual-setup(?:-\d+)? -f sha=abc123/);
+assert.match(customBranchCalls, /pr create --repo owner\/demo --base main --head iykyk\/manual-setup(?:-\d+)?/);
 
 const cancelledRepo = path.join(tempRoot, "cancelled");
 await mkdir(cancelledRepo);

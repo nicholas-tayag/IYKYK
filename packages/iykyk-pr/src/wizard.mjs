@@ -9,13 +9,27 @@ import { fileURLToPath } from "node:url";
 const WORKFLOW_PATH = ".github/workflows/iykyk.yml";
 
 export function parseArgs(argv) {
-  const allowedFlags = new Set(["--help", "-h", "--local", "--yes", "-y"]);
+  const allowedFlags = new Set(["--help", "-h", "--local", "--yes", "-y", "--branch"]);
   const allowedCommands = new Set(["setup-wizard"]);
   const args = new Set();
-  for (const token of argv) {
+  let branch = null;
+  for (let index = 0; index < argv.length; index += 1) {
+    const token = argv[index];
     if (token.startsWith("-")) {
       if (!allowedFlags.has(token)) {
         throw new Error(`Unknown option: ${token}`);
+      }
+      if (token === "--branch") {
+        const value = argv[index + 1];
+        if (!value || value.startsWith("-")) {
+          throw new Error("--branch requires a branch name");
+        }
+        branch = value.trim();
+        if (!branch) {
+          throw new Error("--branch requires a branch name");
+        }
+        index += 1;
+        continue;
       }
       args.add(token);
       continue;
@@ -25,6 +39,7 @@ export function parseArgs(argv) {
     }
   }
   return {
+    branch,
     help: args.has("--help") || args.has("-h"),
     local: args.has("--local"),
     yes: args.has("--yes") || args.has("-y"),
@@ -84,20 +99,19 @@ function remoteWorkflowExists(cwd, slug, base) {
   }).status === 0;
 }
 
-function availableBranch(cwd, slug) {
-  const preferred = "iykyk/setup";
+function availableBranch(cwd, slug, preferred = "iykyk/setup") {
   const existsResult = command("gh", ["api", `repos/${slug}/git/ref/heads/${preferred}`], { cwd, allowFailure: true });
   return existsResult.status === 0 ? `${preferred}-${Date.now()}` : preferred;
 }
 
-export async function openSetupPr(cwd, template) {
+export async function openSetupPr(cwd, template, preferredBranch) {
   template ||= await loadTemplate();
   command("gh", ["auth", "status"], { cwd });
   const { slug, base } = repositoryInfo(cwd);
   if (remoteWorkflowExists(cwd, slug, base)) return { status: "current", slug, base };
 
   const baseRef = JSON.parse(command("gh", ["api", `repos/${slug}/git/ref/heads/${base}`], { cwd }).stdout);
-  const branch = availableBranch(cwd, slug);
+  const branch = availableBranch(cwd, slug, preferredBranch || "iykyk/setup");
   command("gh", ["api", "--method", "POST", `repos/${slug}/git/refs`, "-f", `ref=refs/heads/${branch}`, "-f", `sha=${baseRef.object.sha}`], { cwd });
   command("gh", [
     "api", "--method", "PUT", `repos/${slug}/contents/${WORKFLOW_PATH}`,
@@ -148,7 +162,7 @@ export async function runWizard(
   }
 
   console.log("Checking GitHub access...");
-  const result = await openSetupPr(cwd);
+  const result = await openSetupPr(cwd, undefined, options.branch);
   if (result.status === "current") {
     console.log(`✓ IYKYK is already installed on ${result.slug}/${result.base}.`);
   } else {
