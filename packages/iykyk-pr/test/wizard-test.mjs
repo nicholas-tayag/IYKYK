@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { installLocally, parseArgs, runWizard } from "../src/wizard.mjs";
+import { githubPreflight, installLocally, parseArgs, runWizard } from "../src/wizard.mjs";
 
 const packageRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const tempRoot = await mkdtemp(path.join(os.tmpdir(), "iykyk-wizard-"));
@@ -60,6 +60,11 @@ const fakeGh = `#!/bin/sh\nprintf '%s\\n' "$*" >> "$IYKYK_TEST_GH_LOG"\ncase "$*
 const fakeGhPath = path.join(fakeBin, "gh");
 await writeFile(fakeGhPath, fakeGh);
 await chmod(fakeGhPath, 0o755);
+
+const originalPath = process.env.PATH;
+process.env.PATH = `${fakeBin}:${originalPath}`;
+assert.deepEqual(githubPreflight(fakeRepo), { ok: true });
+process.env.PATH = originalPath;
 
 const result = spawnSync("node", [path.join(packageRoot, "bin", "iykyk.mjs"), "--yes"], {
   cwd: fakeRepo,
