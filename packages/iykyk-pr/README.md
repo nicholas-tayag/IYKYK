@@ -21,3 +21,6 @@ Merge the PR and IYKYK will run automatically.
 
 Use `npx iykyk-pr --local` to create the workflow locally without GitHub CLI automation. The
 installer is idempotent and leaves customized workflows unchanged.
+
+If GitHub CLI is missing, signed out, or cannot access the current repository, the wizard falls
+back to local setup automatically and prints the exact file to commit.

@@ -1,6 +1,6 @@
 {
   "name": "iykyk-pr",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "description": "One-command setup wizard for IYKYK pull-request questionnaires.",
   "type": "module",
   "license": "MIT",
@@ -17,12 +17,14 @@
   "files": [
     "bin",
     "src",
+    "templates",
     "README.md"
   ],
-  "dependencies": {
-    "iykyk-action": "^0.1.0"
-  },
   "engines": {
     "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
   }
 }

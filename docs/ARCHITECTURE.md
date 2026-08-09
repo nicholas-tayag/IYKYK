@@ -26,9 +26,7 @@ Decode commit-bound state ──► grade explanation ──► update Check Run
 - `src/action/runner.mjs` orchestrates GitHub REST API and GitHub Models requests.
 - `src/action/core.mjs` contains deterministic state, redaction, validation, and rendering logic.
 - `.github/workflows/reusable-iykyk.yml` is the shared workflow called by consumer repositories.
-- `packages/iykyk-pr` provides the recommended setup wizard.
-- `packages/installer` contains the workflow template and low-level installer.
-- `packages/create-iykyk` preserves the `npm create iykyk` entry point.
+- `packages/iykyk-pr` contains the setup wizard, local installer, and workflow template.
 
 ## State model
 

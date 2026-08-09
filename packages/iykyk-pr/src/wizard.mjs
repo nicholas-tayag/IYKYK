@@ -60,18 +60,25 @@ function command(program, args, options = {}) {
   return result;
 }
 
+export function githubPreflight(cwd) {
+  if (command("gh", ["--version"], { cwd, allowFailure: true }).status !== 0) {
+    return { ok: false, reason: "GitHub CLI is not installed" };
+  }
+  if (command("gh", ["auth", "status"], { cwd, allowFailure: true }).status !== 0) {
+    return { ok: false, reason: "GitHub CLI is not authenticated" };
+  }
+  if (command("gh", ["repo", "view", "--json", "nameWithOwner"], { cwd, allowFailure: true }).status !== 0) {
+    return { ok: false, reason: "this directory is not connected to an accessible GitHub repository" };
+  }
+  return { ok: true };
+}
+
 async function exists(filePath) {
   return access(filePath, constants.F_OK).then(() => true, () => false);
 }
 
 export async function loadTemplate() {
-  try {
-    const templateUrl = import.meta.resolve("iykyk-action/templates/iykyk.yml");
-    return readFile(fileURLToPath(templateUrl), "utf8");
-  } catch {
-    const developmentTemplate = new URL("../../installer/templates/iykyk.yml", import.meta.url);
-    return readFile(fileURLToPath(developmentTemplate), "utf8");
-  }
+  return readFile(fileURLToPath(new URL("../templates/iykyk.yml", import.meta.url)), "utf8");
 }
 
 export async function installLocally(projectRoot, template) {
@@ -107,7 +114,6 @@ function availableBranch(cwd, slug, preferred = "iykyk/setup") {
 
 export async function openSetupPr(cwd, template, preferredBranch) {
   template ||= await loadTemplate();
-  command("gh", ["auth", "status"], { cwd });
   const { slug, base } = repositoryInfo(cwd);
   if (remoteWorkflowExists(cwd, slug, base)) return { status: "current", slug, base };
 
@@ -168,6 +174,15 @@ export async function runWizard(
   }
 
   console.log("Checking GitHub access...");
+  const preflight = githubPreflight(cwd);
+  if (!preflight.ok) {
+    console.log(`! ${preflight.reason}; switching to safe local setup.`);
+    const localResult = await installLocally(cwd);
+    if (localResult.status === "created") console.log(`✓ Created ${WORKFLOW_PATH}\n\nCommit and push the file to activate IYKYK.`);
+    else if (localResult.status === "current") console.log("✓ IYKYK is already installed and current.");
+    else console.log(`! ${WORKFLOW_PATH} already exists with custom content; left it unchanged.`);
+    return localResult;
+  }
   const result = await openSetupPr(cwd, undefined, options.branch);
   if (result.status === "current") {
     console.log(`✓ IYKYK is already installed on ${result.slug}/${result.base}.`);

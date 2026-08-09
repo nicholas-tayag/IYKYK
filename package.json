@@ -5,9 +5,11 @@
   "type": "module",
   "description": "IYKYK: a human comprehension gate for GitHub pull requests.",
   "scripts": {
-    "test": "npm run test:action && npm run test:installer && npm run test:wizard",
+    "test": "npm run test:action && npm run test:wizard && npm run test:eval-fixtures && npm run test:release",
     "test:action": "node src/action/core-test.mjs",
-    "test:installer": "node packages/installer/test/install-test.mjs",
-    "test:wizard": "node packages/iykyk-pr/test/wizard-test.mjs"
+    "test:wizard": "node packages/iykyk-pr/test/wizard-test.mjs",
+    "test:eval-fixtures": "node evaluation/run.mjs --validate-only",
+    "test:release": "node scripts/validate-release.mjs",
+    "eval": "node evaluation/run.mjs"
   }
 }

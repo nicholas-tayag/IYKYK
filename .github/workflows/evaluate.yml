@@ -1,0 +1,37 @@
+name: IYKYK Model Evaluation
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Repetitions per labeled case
+        required: false
+        default: '1'
+
+permissions:
+  contents: read
+  models: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run labeled grading evaluation
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          IYKYK_EVAL_RUNS: ${{ inputs.runs }}
+        run: npm run eval | tee evaluation-results.txt
+      - name: Add results to workflow summary
+        if: always()
+        run: |
+          echo '## IYKYK model evaluation' >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          if [ -f evaluation-results.txt ]; then cat evaluation-results.txt >> "$GITHUB_STEP_SUMMARY"; else echo 'Evaluation did not produce results.' >> "$GITHUB_STEP_SUMMARY"; fi
+          echo '```' >> "$GITHUB_STEP_SUMMARY"

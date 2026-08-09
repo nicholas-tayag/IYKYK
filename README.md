@@ -89,8 +89,9 @@ shared workflow apply automatically to every opted-in repository.
 
 ## Configuration
 
-The default model is `openai/gpt-4.1-mini`. Set an `IYKYK_MODEL` GitHub repository variable to use
-another model from the GitHub Models catalog.
+The default model is `openai/gpt-4.1-mini`, with `openai/gpt-4o-mini` as its automatic fallback.
+Transient rate-limit and service errors are retried with exponential backoff. Set an `IYKYK_MODEL`
+GitHub repository variable to choose another primary model from the GitHub Models catalog.
 
 Free GitHub Models usage is rate-limited. IYKYK does not opt into paid usage; if the included
 allowance is exhausted, the workflow fails instead of creating a charge.
@@ -110,18 +111,23 @@ npm ci
 npm test
 ```
 
-The test suite validates action state, redaction, rendering, installer behavior, and setup-wizard
+The test suite validates action state, redaction, rendering, installation, and setup-wizard
 behavior without GitHub Models credentials or external network calls.
+
+`npm run eval` runs the labeled grading corpus against GitHub Models and reports accuracy,
+false-pass rate, and false-fail rate. Set `IYKYK_EVAL_RUNS` to measure repeated-run consistency.
+Maintainers can run the same corpus from the **IYKYK Model Evaluation** workflow and read the
+metrics in its workflow summary.
 
 See [Architecture](docs/ARCHITECTURE.md), [Contributing](CONTRIBUTING.md), and
 [Security](SECURITY.md) for implementation and project policies.
 
 ## Publishing
 
-IYKYK uses three small npm packages:
+IYKYK has one zero-dependency npm package: `iykyk-pr`. It contains the setup wizard, local
+installer, and workflow template. The GitHub Action itself is released from this repository.
 
-- `iykyk-action` contains the zero-dependency installer.
-- `create-iykyk` provides the friendlier `npm create iykyk` alias.
-- `iykyk-pr` provides the recommended setup wizard and setup-PR automation.
-
-Publish `iykyk-action` first because both onboarding packages depend on it.
+A published GitHub Release whose tag matches the package version (for example, `v1.1.0`) validates
+the complete suite, publishes npm with provenance, and advances the stable `v1` action tag. npm
+trusted publishing must be connected to `.github/workflows/release.yml` before the first automated
+release; no long-lived npm token is stored in GitHub.

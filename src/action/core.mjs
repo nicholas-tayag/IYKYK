@@ -24,10 +24,38 @@ export function decodeState(body) {
 }
 
 export function boundedDiff(diff, maxChars = 30_000) {
-  const clean = String(diff || '').replace(/[A-Za-z0-9+/=_-]{48,}/g, '[REDACTED_TOKEN]');
+  const clean = String(diff || '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .replace(/[A-Za-z0-9+/=_-]{48,}/g, '[REDACTED_TOKEN]');
   if (clean.length <= maxChars) return clean;
   const half = Math.floor((maxChars - 80) / 2);
   return `${clean.slice(0, half)}\n\n[... diff truncated by IYKYK ...]\n\n${clean.slice(-half)}`;
+}
+
+export function questionnaireInput(repository, pr, diff) {
+  return JSON.stringify({
+    dataClassification: 'UNTRUSTED_PULL_REQUEST_DATA',
+    repository,
+    pullRequest: { number: pr.number, title: pr.title, headSha: pr.head.sha },
+    diff,
+  });
+}
+
+export function gradingInput(state, explanation) {
+  return JSON.stringify({
+    dataClassification: 'UNTRUSTED_AUTHOR_DATA',
+    questions: state.questions,
+    rubric: state.rubric,
+    explanation,
+  });
+}
+
+export function isRetryableStatus(status) {
+  return status === 408 || status === 409 || status === 429 || status >= 500;
+}
+
+export function retryDelayMs(attempt) {
+  return Math.min(4_000, 500 * (2 ** Math.max(0, attempt - 1)));
 }
 
 export function renderQuestionnaire(state) {

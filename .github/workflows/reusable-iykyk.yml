@@ -13,6 +13,11 @@ on:
         required: false
         type: number
         default: 80
+      fallback-model:
+        description: Backup GitHub Models catalog ID.
+        required: false
+        type: string
+        default: openai/gpt-4o-mini
 
 permissions:
   contents: read
@@ -40,4 +45,5 @@ jobs:
         with:
           github-token: ${{ github.token }}
           model: ${{ inputs.model }}
+          fallback-model: ${{ inputs.fallback-model }}
           minimum-answer-length: ${{ inputs.minimum-answer-length }}
