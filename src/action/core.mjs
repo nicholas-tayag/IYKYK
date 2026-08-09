@@ -50,6 +50,14 @@ export function gradingInput(state, explanation) {
   });
 }
 
+export function isRetryableStatus(status) {
+  return status === 408 || status === 409 || status === 429 || status >= 500;
+}
+
+export function retryDelayMs(attempt) {
+  return Math.min(4_000, 500 * (2 ** Math.max(0, attempt - 1)));
+}
+
 export function renderQuestionnaire(state) {
   const list = state.questions.map((question, index) => `${index + 1}. ${question}`).join('\n');
   return `${QUESTION_MARKER}\n## 🧠 IYKYK: explain before review\n\nBefore this PR is ready, explain the mechanism in your own words:\n\n${list}\n\nReply with one explanation that addresses each question. IYKYK will grade the next substantial comment and update the check automatically.\n\n_Head: \`${state.headSha.slice(0, 12)}\`_\n${STATE_PREFIX}${encodeState(state)} -->`;

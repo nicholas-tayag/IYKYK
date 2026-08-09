@@ -11,6 +11,10 @@ inputs:
     description: GitHub Models catalog ID used for generation and grading.
     required: false
     default: openai/gpt-4.1-mini
+  fallback-model:
+    description: Backup GitHub Models catalog ID used after retryable primary-model failures.
+    required: false
+    default: openai/gpt-4o-mini
   minimum-answer-length:
     description: Minimum explanation length before grading.
     required: false
@@ -23,5 +27,6 @@ runs:
       env:
         IYKYK_GITHUB_TOKEN: ${{ inputs.github-token }}
         IYKYK_MODEL: ${{ inputs.model }}
+        IYKYK_FALLBACK_MODEL: ${{ inputs.fallback-model }}
         IYKYK_MINIMUM_ANSWER_LENGTH: ${{ inputs.minimum-answer-length }}
       run: node "$GITHUB_ACTION_PATH/src/action/runner.mjs"

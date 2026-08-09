@@ -1,13 +1,14 @@
 import { readFile } from 'node:fs/promises';
 import {
-  CHECK_NAME, QUESTION_MARKER, boundedDiff, decodeState, gradingInput, parseModelJson, questionnaireInput, renderQuestionnaire,
-  renderResult, stateId, validateGrade, validateQuestionnaire,
+  CHECK_NAME, QUESTION_MARKER, boundedDiff, decodeState, gradingInput, isRetryableStatus, parseModelJson, questionnaireInput, renderQuestionnaire,
+  renderResult, retryDelayMs, stateId, validateGrade, validateQuestionnaire,
 } from './core.mjs';
 
 const githubToken = required('IYKYK_GITHUB_TOKEN');
 const eventPath = required('GITHUB_EVENT_PATH');
 const repository = required('GITHUB_REPOSITORY');
 const model = process.env.IYKYK_MODEL || 'openai/gpt-4.1-mini';
+const fallbackModel = process.env.IYKYK_FALLBACK_MODEL || 'openai/gpt-4o-mini';
 const minimumAnswerLength = Number(process.env.IYKYK_MINIMUM_ANSWER_LENGTH || 80);
 const [owner, repo] = repository.split('/');
 const event = JSON.parse(await readFile(eventPath, 'utf8'));
@@ -46,26 +47,29 @@ async function githubText(path, accept) {
 }
 
 async function infer(system, user, schema) {
-  const response = await fetch('https://models.github.ai/inference/chat/completions', {
-    method: 'POST',
-    headers: {
-      Accept: 'application/vnd.github+json',
-      Authorization: `Bearer ${githubToken}`,
-      'Content-Type': 'application/json',
-      'X-GitHub-Api-Version': '2022-11-28',
-    },
-    body: JSON.stringify({
-      model,
-      response_format: {
-        type: 'json_schema',
-        json_schema: { name: schema.name, strict: true, schema: schema.value },
-      },
-      messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-    }),
-  });
-  if (!response.ok) throw new Error(`GitHub Models request failed (${response.status}): ${await response.text()}`);
-  const data = await response.json();
-  return data.choices?.[0]?.message?.content || '';
+  const candidates = [...new Set([model, fallbackModel].filter(Boolean))];
+  let lastError;
+  for (const [modelIndex, modelId] of candidates.entries()) {
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      const response = await fetch('https://models.github.ai/inference/chat/completions', {
+        method: 'POST',
+        headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${githubToken}`, 'Content-Type': 'application/json', 'X-GitHub-Api-Version': '2022-11-28' },
+        body: JSON.stringify({ model: modelId, response_format: { type: 'json_schema', json_schema: { name: schema.name, strict: true, schema: schema.value } }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        return data.choices?.[0]?.message?.content || '';
+      }
+      const detail = await response.text();
+      lastError = new Error(`GitHub Models ${modelId} failed (${response.status}): ${detail}`);
+      if (!isRetryableStatus(response.status)) throw lastError;
+      if (attempt < 3) await new Promise((resolve) => setTimeout(resolve, retryDelayMs(attempt)));
+    }
+    if (modelIndex < candidates.length - 1) {
+      console.warn(`IYKYK exhausted retries for ${modelId}; trying fallback model.`);
+    }
+  }
+  throw lastError || new Error('No GitHub Models candidate is configured.');
 }
 
 const questionnaireSchema = {
