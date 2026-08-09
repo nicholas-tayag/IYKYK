@@ -113,6 +113,9 @@ npm test
 The test suite validates action state, redaction, rendering, installation, and setup-wizard
 behavior without GitHub Models credentials or external network calls.
 
+`npm run eval` runs the labeled grading corpus against GitHub Models and reports accuracy,
+false-pass rate, and false-fail rate. Set `IYKYK_EVAL_RUNS` to measure repeated-run consistency.
+
 See [Architecture](docs/ARCHITECTURE.md), [Contributing](CONTRIBUTING.md), and
 [Security](SECURITY.md) for implementation and project policies.
 
