@@ -65,13 +65,7 @@ async function exists(filePath) {
 }
 
 export async function loadTemplate() {
-  try {
-    const templateUrl = import.meta.resolve("iykyk-action/templates/iykyk.yml");
-    return readFile(fileURLToPath(templateUrl), "utf8");
-  } catch {
-    const developmentTemplate = new URL("../../installer/templates/iykyk.yml", import.meta.url);
-    return readFile(fileURLToPath(developmentTemplate), "utf8");
-  }
+  return readFile(fileURLToPath(new URL("../templates/iykyk.yml", import.meta.url)), "utf8");
 }
 
 export async function installLocally(projectRoot, template) {

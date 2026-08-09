@@ -5,9 +5,8 @@
   "type": "module",
   "description": "IYKYK: a human comprehension gate for GitHub pull requests.",
   "scripts": {
-    "test": "npm run test:action && npm run test:installer && npm run test:wizard",
+    "test": "npm run test:action && npm run test:wizard",
     "test:action": "node src/action/core-test.mjs",
-    "test:installer": "node packages/installer/test/install-test.mjs",
     "test:wizard": "node packages/iykyk-pr/test/wizard-test.mjs"
   }
 }

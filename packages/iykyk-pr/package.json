@@ -17,11 +17,9 @@
   "files": [
     "bin",
     "src",
+    "templates",
     "README.md"
   ],
-  "dependencies": {
-    "iykyk-action": "^0.1.0"
-  },
   "engines": {
     "node": ">=18"
   }

@@ -110,7 +110,7 @@ npm ci
 npm test
 ```
 
-The test suite validates action state, redaction, rendering, installer behavior, and setup-wizard
+The test suite validates action state, redaction, rendering, installation, and setup-wizard
 behavior without GitHub Models credentials or external network calls.
 
 See [Architecture](docs/ARCHITECTURE.md), [Contributing](CONTRIBUTING.md), and
@@ -118,10 +118,5 @@ See [Architecture](docs/ARCHITECTURE.md), [Contributing](CONTRIBUTING.md), and
 
 ## Publishing
 
-IYKYK uses three small npm packages:
-
-- `iykyk-action` contains the zero-dependency installer.
-- `create-iykyk` provides the friendlier `npm create iykyk` alias.
-- `iykyk-pr` provides the recommended setup wizard and setup-PR automation.
-
-Publish `iykyk-action` first because both onboarding packages depend on it.
+IYKYK has one zero-dependency npm package: `iykyk-pr`. It contains the setup wizard, local
+installer, and workflow template. The GitHub Action itself is released from this repository.
