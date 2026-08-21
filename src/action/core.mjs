@@ -28,8 +28,12 @@ export function boundedDiff(diff, maxChars = 30_000) {
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     .replace(/[A-Za-z0-9+/=_-]{48,}/g, '[REDACTED_TOKEN]');
   if (clean.length <= maxChars) return clean;
-  const half = Math.floor((maxChars - 80) / 2);
-  return `${clean.slice(0, half)}\n\n[... diff truncated by IYKYK ...]\n\n${clean.slice(-half)}`;
+  const marker = '\n\n[... diff truncated by IYKYK ...]\n\n';
+  if (maxChars <= marker.length) {
+    return clean.slice(0, Math.max(0, maxChars));
+  }
+  const half = Math.max(1, Math.floor((maxChars - marker.length) / 2));
+  return `${clean.slice(0, half)}${marker}${clean.slice(-half)}`;
 }
 
 export function questionnaireInput(repository, pr, diff) {
