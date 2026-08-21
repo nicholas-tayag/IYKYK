@@ -6,6 +6,13 @@ import {
 
 const q = validateQuestionnaire({ questions: ['Why retry?', 'What can fail?'], rubric: ['Backoff', 'Idempotency'] });
 assert.equal(q.questions.length, 2);
+assert.deepEqual(
+  validateQuestionnaire({
+    questions: ['  Why retry?  ', 'What can fail?'],
+    rubric: ['  Backoff  ', 'Idempotency'],
+  }),
+  { questions: ['Why retry?', 'What can fail?'], rubric: ['Backoff', 'Idempotency'] },
+);
 const state = { version: 1, id: stateId('nicky/IYKYK', 1, 'abc'), prNumber: 1, headSha: 'abcdef1234567890', ...q };
 assert.deepEqual(decodeState(renderQuestionnaire(state)), state);
 assert.equal(validateGrade(parseModelJson('```json\n{"pass":true,"feedback":"Good mechanism."}\n```')).pass, true);

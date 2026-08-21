@@ -76,8 +76,18 @@ export function parseModelJson(text) {
 }
 
 export function validateQuestionnaire(value) {
-  const questions = Array.isArray(value.questions) ? value.questions.filter((x) => typeof x === 'string' && x.trim()).slice(0, 4) : [];
-  const rubric = Array.isArray(value.rubric) ? value.rubric.filter((x) => typeof x === 'string' && x.trim()).slice(0, 4) : [];
+  const questions = Array.isArray(value.questions)
+    ? value.questions
+        .filter((x) => typeof x === 'string' && x.trim())
+        .slice(0, 4)
+        .map((x) => x.trim())
+    : [];
+  const rubric = Array.isArray(value.rubric)
+    ? value.rubric
+        .filter((x) => typeof x === 'string' && x.trim())
+        .slice(0, 4)
+        .map((x) => x.trim())
+    : [];
   if (questions.length < 2 || questions.length !== rubric.length) throw new Error('model must return 2-4 questions with matching rubric entries');
   return { questions, rubric };
 }
