@@ -43,6 +43,8 @@ assert.deepEqual(parseArgs(["--print-workflow"]), {
 assert.throws(() => parseArgs(["--wat"]), /Unknown option: --wat/);
 assert.throws(() => parseArgs(["bootstrap"]), /Unknown command: bootstrap/);
 assert.throws(() => parseArgs(["--branch"]), /--branch requires a branch name/);
+assert.throws(() => parseArgs(["--local", "--branch", "iykyk/demo"]), /--branch can only be used when opening a setup PR/);
+assert.throws(() => parseArgs(["--print-workflow", "--branch", "iykyk/demo"]), /--branch can only be used when opening a setup PR/);
 
 const localResult = await installLocally(localRepo);
 assert.equal(localResult.status, "created");

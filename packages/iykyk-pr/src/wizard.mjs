@@ -38,11 +38,16 @@ export function parseArgs(argv) {
       throw new Error(`Unknown command: ${token}`);
     }
   }
+  const local = args.has("--local");
+  const printWorkflow = args.has("--print-workflow");
+  if (branch && (local || printWorkflow)) {
+    throw new Error("--branch can only be used when opening a setup PR");
+  }
   return {
     branch,
     help: args.has("--help") || args.has("-h"),
-    local: args.has("--local"),
-    printWorkflow: args.has("--print-workflow"),
+    local,
+    printWorkflow,
     yes: args.has("--yes") || args.has("-y"),
   };
 }
