@@ -16,11 +16,16 @@ export function decodeState(body) {
   if (end < 0) return null;
   try {
     const value = JSON.parse(Buffer.from(body.slice(valueStart, end), 'base64url').toString('utf8'));
-    if (!value || typeof value !== 'object' || !Array.isArray(value.questions) || !Array.isArray(value.rubric)) return null;
-    return value;
+    if (!value || typeof value !== 'object') return null;
+    const questionnaire = validateQuestionnaire(value);
+    return { ...value, ...questionnaire };
   } catch {
     return null;
   }
+}
+
+export function isSameRepositoryPullRequest(pr, repository) {
+  return pr?.head?.repo?.full_name === repository;
 }
 
 export function boundedDiff(diff, maxChars = 30_000) {

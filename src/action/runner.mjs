@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import {
   CHECK_NAME, QUESTION_MARKER, boundedDiff, decodeState, gradingInput, isRetryableStatus, parseModelJson, questionnaireInput, renderQuestionnaire,
-  renderResult, retryDelayMs, stateId, validateGrade, validateQuestionnaire,
+  renderResult, retryDelayMs, stateId, isSameRepositoryPullRequest, validateGrade, validateQuestionnaire,
 } from './core.mjs';
 
 const githubToken = required('IYKYK_GITHUB_TOKEN');
@@ -121,7 +121,7 @@ async function upsertCheck(headSha, conclusion, title, summary) {
 }
 
 async function onPullRequest(pr) {
-  if (pr.head.repo.full_name !== repository) {
+  if (!isSameRepositoryPullRequest(pr, repository)) {
     console.log('IYKYK skips forked PRs because repository secrets are intentionally unavailable.');
     return;
   }
@@ -153,7 +153,7 @@ async function onComment() {
   if (answer.length < minimumAnswerLength || answer.includes(QUESTION_MARKER)) return;
   const prNumber = event.issue.number;
   const pr = await github(`/repos/${owner}/${repo}/pulls/${prNumber}`);
-  if (pr.head.repo.full_name !== repository) return;
+  if (!isSameRepositoryPullRequest(pr, repository)) return;
   const comments = await listComments(prNumber);
   const questionComment = [...comments].reverse().find((comment) => comment.user?.login === 'github-actions[bot]' && comment.body?.includes(QUESTION_MARKER));
   const state = questionComment ? decodeState(questionComment.body) : null;
