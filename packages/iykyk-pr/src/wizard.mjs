@@ -46,6 +46,9 @@ export function parseArgs(argv) {
   if (branch && (local || printWorkflow)) {
     throw new Error("--branch can only be used when opening a setup PR");
   }
+  if (local && printWorkflow) {
+    throw new Error("--local and --print-workflow cannot be used together");
+  }
   return {
     branch,
     help: args.has("--help") || args.has("-h"),

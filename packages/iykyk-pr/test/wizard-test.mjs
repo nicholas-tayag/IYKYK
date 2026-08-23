@@ -46,6 +46,7 @@ assert.throws(() => parseArgs(["--branch"]), /--branch requires a branch name/);
 assert.throws(() => parseArgs(["--branch", "iykyk/one", "--branch", "iykyk/two"]), /--branch can only be provided once/);
 assert.throws(() => parseArgs(["--local", "--branch", "iykyk/demo"]), /--branch can only be used when opening a setup PR/);
 assert.throws(() => parseArgs(["--print-workflow", "--branch", "iykyk/demo"]), /--branch can only be used when opening a setup PR/);
+assert.throws(() => parseArgs(["--local", "--print-workflow"]), /cannot be used together/);
 
 const localResult = await installLocally(localRepo);
 assert.equal(localResult.status, "created");
