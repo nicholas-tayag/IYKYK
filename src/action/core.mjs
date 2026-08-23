@@ -28,6 +28,15 @@ export function isSameRepositoryPullRequest(pr, repository) {
   return pr?.head?.repo?.full_name === repository;
 }
 
+export function isPullRequestAuthor(pr, comment) {
+  return Boolean(pr?.user?.login) && pr.user.login === comment?.user?.login;
+}
+
+export function minimumAnswerLength(value, fallback = 80) {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
 export function boundedDiff(diff, maxChars = 30_000) {
   const clean = String(diff || '')
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import {
   CHECK_NAME, QUESTION_MARKER, boundedDiff, decodeState, gradingInput, isRetryableStatus, parseModelJson, questionnaireInput, renderQuestionnaire,
-  renderResult, retryDelayMs, stateId, isSameRepositoryPullRequest, validateGrade, validateQuestionnaire,
+  renderResult, retryDelayMs, stateId, isPullRequestAuthor, isSameRepositoryPullRequest, minimumAnswerLength, validateGrade, validateQuestionnaire,
 } from './core.mjs';
 
 const githubToken = required('IYKYK_GITHUB_TOKEN');
@@ -9,7 +9,7 @@ const eventPath = required('GITHUB_EVENT_PATH');
 const repository = required('GITHUB_REPOSITORY');
 const model = process.env.IYKYK_MODEL || 'openai/gpt-4.1-mini';
 const fallbackModel = process.env.IYKYK_FALLBACK_MODEL || 'openai/gpt-4o-mini';
-const minimumAnswerLength = Number(process.env.IYKYK_MINIMUM_ANSWER_LENGTH || 80);
+const answerLengthMinimum = minimumAnswerLength(process.env.IYKYK_MINIMUM_ANSWER_LENGTH);
 const [owner, repo] = repository.split('/');
 const event = JSON.parse(await readFile(eventPath, 'utf8'));
 
@@ -150,10 +150,11 @@ async function onPullRequest(pr) {
 async function onComment() {
   if (!event.issue?.pull_request || event.comment?.user?.type === 'Bot') return;
   const answer = String(event.comment?.body || '').trim();
-  if (answer.length < minimumAnswerLength || answer.includes(QUESTION_MARKER)) return;
+  if (answer.length < answerLengthMinimum || answer.includes(QUESTION_MARKER)) return;
   const prNumber = event.issue.number;
   const pr = await github(`/repos/${owner}/${repo}/pulls/${prNumber}`);
   if (!isSameRepositoryPullRequest(pr, repository)) return;
+  if (!isPullRequestAuthor(pr, event.comment)) return;
   const comments = await listComments(prNumber);
   const questionComment = [...comments].reverse().find((comment) => comment.user?.login === 'github-actions[bot]' && comment.body?.includes(QUESTION_MARKER));
   const state = questionComment ? decodeState(questionComment.body) : null;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {
-  boundedDiff, decodeState, gradingInput, isRetryableStatus, isSameRepositoryPullRequest, parseModelJson, questionnaireInput, renderQuestionnaire, retryDelayMs, stateId,
+  boundedDiff, decodeState, gradingInput, isPullRequestAuthor, isRetryableStatus, isSameRepositoryPullRequest, minimumAnswerLength, parseModelJson, questionnaireInput, renderQuestionnaire, retryDelayMs, stateId,
   validateGrade, validateQuestionnaire,
 } from './core.mjs';
 
@@ -32,6 +32,11 @@ assert.equal(isRetryableStatus(503), true);
 assert.equal(isRetryableStatus(401), false);
 assert.equal(isSameRepositoryPullRequest({ head: { repo: { full_name: 'owner/repo' } } }, 'owner/repo'), true);
 assert.equal(isSameRepositoryPullRequest({ head: { repo: null } }, 'owner/repo'), false);
+assert.equal(isPullRequestAuthor({ user: { login: 'author' } }, { user: { login: 'author' } }), true);
+assert.equal(isPullRequestAuthor({ user: { login: 'author' } }, { user: { login: 'reviewer' } }), false);
+assert.equal(minimumAnswerLength('120'), 120);
+assert.equal(minimumAnswerLength('too-short'), 80);
+assert.equal(minimumAnswerLength(0), 80);
 assert.deepEqual([1, 2, 3, 4].map(retryDelayMs), [500, 1000, 2000, 4000]);
 assert.throws(() => validateQuestionnaire({ questions: ['one'], rubric: ['one'] }));
 console.log('PASS: IYKYK action state, validation, redaction, and rendering');
