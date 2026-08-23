@@ -20,6 +20,9 @@ export function parseArgs(argv) {
         throw new Error(`Unknown option: ${token}`);
       }
       if (token === "--branch") {
+        if (branch !== null) {
+          throw new Error("--branch can only be provided once");
+        }
         const value = argv[index + 1];
         if (!value || value.startsWith("-")) {
           throw new Error("--branch requires a branch name");
