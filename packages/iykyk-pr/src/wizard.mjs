@@ -31,6 +31,9 @@ export function parseArgs(argv) {
         if (!branch) {
           throw new Error("--branch requires a branch name");
         }
+        if (/\s/.test(branch)) {
+          throw new Error("--branch cannot contain whitespace");
+        }
         index += 1;
         continue;
       }
