@@ -55,6 +55,10 @@ assert.match(await readFile(localResult.workflowPath, "utf8"), /reusable-iykyk\.
 assert.equal((await installLocally(localRepo)).status, "current");
 await writeFile(localResult.workflowPath, "# custom\n");
 assert.equal((await installLocally(localRepo)).status, "custom");
+const emptyTemplateRepo = path.join(tempRoot, "empty-template");
+await mkdir(emptyTemplateRepo);
+assert.equal((await installLocally(emptyTemplateRepo, "")).status, "created");
+assert.equal(await readFile(path.join(emptyTemplateRepo, ".github", "workflows", "iykyk.yml"), "utf8"), "");
 
 const fakeBin = path.join(tempRoot, "bin");
 const fakeRepo = path.join(tempRoot, "remote");

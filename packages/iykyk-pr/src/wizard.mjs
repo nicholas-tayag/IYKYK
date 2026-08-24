@@ -96,7 +96,7 @@ export async function loadTemplate() {
 }
 
 export async function installLocally(projectRoot, template) {
-  template ||= await loadTemplate();
+  if (template === undefined) template = await loadTemplate();
   const workflowPath = path.join(projectRoot, WORKFLOW_PATH);
   if (await exists(workflowPath)) {
     const current = await readFile(workflowPath, "utf8");
@@ -127,7 +127,7 @@ function availableBranch(cwd, slug, preferred = "iykyk/setup") {
 }
 
 export async function openSetupPr(cwd, template, preferredBranch) {
-  template ||= await loadTemplate();
+  if (template === undefined) template = await loadTemplate();
   const { slug, base } = repositoryInfo(cwd);
   if (remoteWorkflowExists(cwd, slug, base)) return { status: "current", slug, base };
 
